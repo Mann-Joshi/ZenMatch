@@ -2,12 +2,19 @@ import { computeFreeTiles, findAvailablePairs, getTileGroup, type Tile } from '@
 import { shuffleArray, type SeedInput } from '@/utils/random';
 
 export function shuffleBoard(tiles: Tile[], seed?: SeedInput): Tile[] {
-  const activeTiles = tiles.filter((tile) => !tile.isMatched);
+  const activeTiles: Tile[] = [];
+  const tileTypes: string[] = [];
+  for (let i = 0; i < tiles.length; i++) {
+    const tile = tiles[i];
+    if (!tile.isMatched) {
+      activeTiles.push(tile);
+      tileTypes.push(tile.tileType);
+    }
+  }
+
   if (activeTiles.length < 2) {
     return computeFreeTiles(tiles);
   }
-
-  const tileTypes = activeTiles.map((tile) => tile.tileType);
   // Start with original board as the fallback candidate
   let candidateTiles = computeFreeTiles(tiles);
 
@@ -16,22 +23,22 @@ export function shuffleBoard(tiles: Tile[], seed?: SeedInput): Tile[] {
     const shuffledTypes = shuffleArray(tileTypes, shuffleSeed);
     let typeIndex = 0;
 
-    const shuffledBoard = tiles.map((tile) => {
+    const shuffledBoard = new Array(tiles.length);
+    for (let i = 0; i < tiles.length; i++) {
+      const tile = tiles[i];
       if (tile.isMatched) {
-        return { ...tile, isSelected: false };
+        shuffledBoard[i] = { ...tile, isSelected: false };
+      } else {
+        shuffledBoard[i] = {
+          ...tile,
+          tileType: shuffledTypes[typeIndex],
+          symbolKey: shuffledTypes[typeIndex],
+          group: getTileGroup(shuffledTypes[typeIndex]),
+          isSelected: false,
+        };
+        typeIndex += 1;
       }
-
-      const nextTile = {
-        ...tile,
-        tileType: shuffledTypes[typeIndex],
-        symbolKey: shuffledTypes[typeIndex],
-        group: getTileGroup(shuffledTypes[typeIndex]),
-        isSelected: false,
-      };
-
-      typeIndex += 1;
-      return nextTile;
-    });
+    }
 
     // Always persist the last attempt so we never return the original stuck board
     candidateTiles = computeFreeTiles(shuffledBoard);

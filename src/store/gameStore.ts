@@ -100,22 +100,36 @@ function clearTransientTimers(): void {
 }
 
 function resetSelections(tiles: Tile[]): Tile[] {
-  return tiles.map((tile) => (tile.isSelected ? { ...tile, isSelected: false } : tile));
+  const result = new Array(tiles.length);
+  for (let i = 0; i < tiles.length; i++) {
+    const tile = tiles[i];
+    result[i] = tile.isSelected ? { ...tile, isSelected: false } : tile;
+  }
+  return result;
 }
 
 function setSelectedTile(tiles: Tile[], tileId: string | null): Tile[] {
-  return tiles.map((tile) => {
+  const result = new Array(tiles.length);
+  for (let i = 0; i < tiles.length; i++) {
+    const tile = tiles[i];
     const isSelected = tileId === tile.id;
-    return tile.isSelected === isSelected ? tile : { ...tile, isSelected };
-  });
+    result[i] = tile.isSelected === isSelected ? tile : { ...tile, isSelected };
+  }
+  return result;
 }
 
 /** Returns tile IDs of all free tiles whose type matches the given tile (excluding itself). */
 function computeHighlightedIds(tiles: Tile[], selectedTile: Tile): string[] {
-  const freeTiles = tiles.filter((t) => t.isFree && !t.isMatched && t.id !== selectedTile.id);
-  return freeTiles
-    .filter((t) => areTilesMatching(selectedTile, t))
-    .map((t) => t.id);
+  const highlightedIds: string[] = [];
+  for (let i = 0; i < tiles.length; i++) {
+    const t = tiles[i];
+    if (t.isFree && !t.isMatched && t.id !== selectedTile.id) {
+      if (areTilesMatching(selectedTile, t)) {
+        highlightedIds.push(t.id);
+      }
+    }
+  }
+  return highlightedIds;
 }
 
 
@@ -159,15 +173,17 @@ function handleMatch(set: SetState, state: GameState, selectedTile: Tile, tapped
   const matchPoints = calculateMatchScore(100, newMultiplier);
   const newScore = state.score + matchPoints;
 
-  const nextTiles = computeFreeTiles(
-    state.tiles.map((tile) => {
-      if (tile.id === selectedTile.id || tile.id === tappedTile.id) {
-        return { ...tile, isMatched: true, isSelected: false, isFree: false };
-      }
+  const tempTiles = new Array(state.tiles.length);
+  for (let i = 0; i < state.tiles.length; i++) {
+    const tile = state.tiles[i];
+    if (tile.id === selectedTile.id || tile.id === tappedTile.id) {
+      tempTiles[i] = { ...tile, isMatched: true, isSelected: false, isFree: false };
+    } else {
+      tempTiles[i] = tile.isSelected ? { ...tile, isSelected: false } : tile;
+    }
+  }
 
-      return tile.isSelected ? { ...tile, isSelected: false } : tile;
-    }),
-  );
+  const nextTiles = computeFreeTiles(tempTiles);
   const nextMatchedPairs = state.matchedPairs + 1;
   const nextCleared = isBoardCleared(nextTiles);
   const nextStuck = !nextCleared && isBoardStuck(nextTiles);
@@ -501,18 +517,17 @@ export const useGameStore = create<GameState>()((set, get) => ({
       return;
     }
 
-    const restoredTiles = computeFreeTiles(
-      resetSelections(
-        state.tiles.map((tile) =>
-          lastEntry.tileIds.includes(tile.id)
-            ? {
-                ...tile,
-                isMatched: false,
-              }
-            : tile,
-        ),
-      ),
-    );
+    const tempTiles = new Array(state.tiles.length);
+    for (let i = 0; i < state.tiles.length; i++) {
+      const tile = state.tiles[i];
+      if (lastEntry.tileIds.includes(tile.id)) {
+        tempTiles[i] = { ...tile, isMatched: false };
+      } else {
+        tempTiles[i] = tile;
+      }
+    }
+
+    const restoredTiles = computeFreeTiles(resetSelections(tempTiles));
 
     set({
       tiles: restoredTiles,
@@ -582,13 +597,12 @@ export const useGameStore = create<GameState>()((set, get) => ({
     }
 
     const removedIds = new Set(pairs.flat());
-    const nextTiles = computeFreeTiles(
-      resetSelections(
-        state.tiles.map((tile) =>
-          removedIds.has(tile.id) ? { ...tile, isMatched: true } : tile,
-        ),
-      ),
-    );
+    const tempTiles = new Array(state.tiles.length);
+    for (let i = 0; i < state.tiles.length; i++) {
+      const tile = state.tiles[i];
+      tempTiles[i] = removedIds.has(tile.id) ? { ...tile, isMatched: true } : tile;
+    }
+    const nextTiles = computeFreeTiles(resetSelections(tempTiles));
 
     const nextMatchedPairs = state.matchedPairs + pairs.length;
     const nextCleared = isBoardCleared(nextTiles);
