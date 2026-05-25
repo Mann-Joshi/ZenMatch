@@ -80,7 +80,10 @@ function getNearbyTiles(tile: Tile, buckets: TileBuckets, rowRadius: number, col
     for (let x = center.x - xSteps; x <= center.x + xSteps; x += 1) {
       const bucket = buckets.get(`${y}:${x}`);
       if (bucket) {
-        candidates.push(...bucket);
+        // [perf] Prevent spread operator overhead/stack overflow
+        for (let i = 0; i < bucket.length; i++) {
+          candidates.push(bucket[i]);
+        }
       }
     }
   }
@@ -115,13 +118,20 @@ function hasSideBlocker(tile: Tile, buckets: TileBuckets, direction: 'left' | 'r
 export function computeFreeTiles(tiles: Tile[]): Tile[] {
   const buckets = buildTileBuckets(tiles);
 
-  return tiles.map((tile) => {
+  // [perf] Use pre-allocated array and standard loop instead of Array.prototype.map()
+  const result = new Array<Tile>(tiles.length);
+
+  for (let i = 0; i < tiles.length; i++) {
+    const tile = tiles[i];
+
     if (tile.isMatched) {
       if (!tile.isFree && !tile.isSelected) {
-        return tile;
+        result[i] = tile;
+        continue;
       }
 
-      return { ...tile, isFree: false, isSelected: false };
+      result[i] = { ...tile, isFree: false, isSelected: false };
+      continue;
     }
 
     const blockedAbove = hasTopBlocker(tile, buckets);
@@ -130,14 +140,17 @@ export function computeFreeTiles(tiles: Tile[]): Tile[] {
     const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
 
     if (tile.isFree === isFree) {
-      return tile;
+      result[i] = tile;
+      continue;
     }
 
-    return {
+    result[i] = {
       ...tile,
       isFree,
     };
-  });
+  }
+
+  return result;
 }
 
 export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
