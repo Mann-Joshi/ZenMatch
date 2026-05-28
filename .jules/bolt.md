@@ -1,0 +1,3 @@
+## 2026-05-28 - [Optimize Tile Freeness Check]
+**Learning:** Combining multiple grid overlap checks (top, left, right) into a single traversal pass instead of allocating intermediate arrays (`getNearbyTiles`) per check significantly improves performance in hot paths like `computeFreeTiles`. Using pre-allocated arrays and `for` loops over `Array.prototype.map` further reduces memory pressure and allocation overhead.
+**Action:** When implementing spatial or grid-based lookups, avoid repeated multi-pass searches. Consolidate into unified single-pass iterations directly operating on bucketed structures, and replace `map()` with pre-allocated arrays for critical loops.
