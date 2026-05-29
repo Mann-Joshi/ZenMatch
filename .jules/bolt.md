@@ -1,0 +1,3 @@
+## 2023-10-27 - [Unified Blocker Checks]
+**Learning:** In heavily nested React Native apps like Mahjong, array allocation inside frequently called loops (`Array.prototype.map()`, intermediate arrays in `.some()`) is a massive hidden bottleneck. Replacing multiple `.some()` closures mapping over arrays with a single nested `for` loop accessing buckets directly drastically improved execution time.
+**Action:** When optimizing hot spatial or collision checks, avoid functional paradigms (`map`, `filter`, `some`) that create intermediate arrays. Use standard `for` loops, pre-allocate return arrays, and unify multiple directional checks into a single grid traversal to reduce redundant iterations.
