@@ -112,32 +112,82 @@ function hasSideBlocker(tile: Tile, buckets: TileBuckets, direction: 'left' | 'r
   });
 }
 
+// ⚡ Bolt: Single grid traversal for blockers to avoid redundant map lookups and array allocations
+function checkIsFree(tile: Tile, buckets: TileBuckets): boolean {
+  let blockedAbove = false;
+  let blockedLeft = false;
+  let blockedRight = false;
+
+  const center = getScaledPosition(tile);
+  const yStepsSide = Math.ceil(SIDE_OVERLAP_ROW * POSITION_SCALE);
+  const xStepsSide = Math.ceil(SIDE_OVERLAP_COL * POSITION_SCALE);
+
+  for (let y = center.y - yStepsSide; y <= center.y + yStepsSide; y += 1) {
+    for (let x = center.x - xStepsSide; x <= center.x + xStepsSide; x += 1) {
+      const bucket = buckets.get(`${y}:${x}`);
+      if (!bucket) continue;
+
+      for (let i = 0; i < bucket.length; i++) {
+        const candidate = bucket[i];
+        if (candidate.id === tile.id || !isTileActive(candidate)) continue;
+
+        // Top blocker check (Preserves exact logic requiring identical coords)
+        const isWithinZeroRadius = y === center.y && x === center.x;
+        if (isWithinZeroRadius && !blockedAbove && candidate.z > tile.z && candidate.x === tile.x && candidate.y === tile.y) {
+          blockedAbove = true;
+        }
+
+        // Side blocker check
+        if (candidate.z === tile.z) {
+          const rowOverlap = Math.abs(candidate.y - tile.y) <= SIDE_OVERLAP_ROW;
+          if (rowOverlap) {
+            const columnDistance = candidate.x - tile.x;
+            if (!blockedLeft && columnDistance < -SIDE_EPSILON && Math.abs(columnDistance) <= SIDE_OVERLAP_COL) {
+              blockedLeft = true;
+            }
+            if (!blockedRight && columnDistance > SIDE_EPSILON && Math.abs(columnDistance) <= SIDE_OVERLAP_COL) {
+              blockedRight = true;
+            }
+          }
+        }
+
+        if (blockedAbove || (blockedLeft && blockedRight)) {
+          return false;
+        }
+      }
+    }
+  }
+
+  return !blockedAbove && (!blockedLeft || !blockedRight);
+}
+
+// ⚡ Bolt: Use pre-allocated array instead of .map() to reduce memory allocations
 export function computeFreeTiles(tiles: Tile[]): Tile[] {
   const buckets = buildTileBuckets(tiles);
+  const length = tiles.length;
+  const result = new Array(length);
 
-  return tiles.map((tile) => {
+  for (let j = 0; j < length; j++) {
+    const tile = tiles[j];
     if (tile.isMatched) {
       if (!tile.isFree && !tile.isSelected) {
-        return tile;
+        result[j] = tile;
+      } else {
+        result[j] = { ...tile, isFree: false, isSelected: false };
       }
-
-      return { ...tile, isFree: false, isSelected: false };
+      continue;
     }
 
-    const blockedAbove = hasTopBlocker(tile, buckets);
-    const blockedLeft = hasSideBlocker(tile, buckets, 'left');
-    const blockedRight = hasSideBlocker(tile, buckets, 'right');
-    const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
+    const isFree = checkIsFree(tile, buckets);
 
     if (tile.isFree === isFree) {
-      return tile;
+      result[j] = tile;
+    } else {
+      result[j] = { ...tile, isFree };
     }
+  }
 
-    return {
-      ...tile,
-      isFree,
-    };
-  });
+  return result;
 }
 
 export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
