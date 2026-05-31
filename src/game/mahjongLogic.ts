@@ -114,14 +114,17 @@ function hasSideBlocker(tile: Tile, buckets: TileBuckets, direction: 'left' | 'r
 
 export function computeFreeTiles(tiles: Tile[]): Tile[] {
   const buckets = buildTileBuckets(tiles);
+  const result = new Array(tiles.length);
 
-  return tiles.map((tile) => {
+  for (let i = 0; i < tiles.length; i++) {
+    const tile = tiles[i];
     if (tile.isMatched) {
       if (!tile.isFree && !tile.isSelected) {
-        return tile;
+        result[i] = tile;
+      } else {
+        result[i] = { ...tile, isFree: false, isSelected: false };
       }
-
-      return { ...tile, isFree: false, isSelected: false };
+      continue;
     }
 
     const blockedAbove = hasTopBlocker(tile, buckets);
@@ -130,14 +133,13 @@ export function computeFreeTiles(tiles: Tile[]): Tile[] {
     const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
 
     if (tile.isFree === isFree) {
-      return tile;
+      result[i] = tile;
+    } else {
+      result[i] = { ...tile, isFree };
     }
+  }
 
-    return {
-      ...tile,
-      isFree,
-    };
-  });
+  return result;
 }
 
 export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
@@ -160,12 +162,17 @@ export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
 }
 
 export function findAvailablePairs(tiles: Tile[]): [string, string][] {
-  const computedTiles = computeFreeTiles(tiles).filter((tile) => tile.isFree && !tile.isMatched);
+  const computedTiles = computeFreeTiles(tiles);
   const pairs: [string, string][] = [];
 
-  const buckets = new Map<string, Tile[]>();
+  const buckets: Record<string, Tile[]> = {};
 
-  for (const tile of computedTiles) {
+  for (let t = 0; t < computedTiles.length; t++) {
+    const tile = computedTiles[t];
+    if (!tile.isFree || tile.isMatched) {
+      continue;
+    }
+
     const group = tile.group ?? getTileGroup(tile.symbolKey ?? tile.tileType);
     let key: string;
 
@@ -177,15 +184,17 @@ export function findAvailablePairs(tiles: Tile[]): [string, string][] {
       key = `exact:${tile.symbolKey ?? tile.tileType}`;
     }
 
-    const bucket = buckets.get(key);
+    const bucket = buckets[key];
     if (bucket) {
       bucket.push(tile);
     } else {
-      buckets.set(key, [tile]);
+      buckets[key] = [tile];
     }
   }
 
-  for (const bucket of buckets.values()) {
+  const bucketValues = Object.values(buckets);
+  for (let b = 0; b < bucketValues.length; b++) {
+    const bucket = bucketValues[b];
     for (let i = 0; i < bucket.length; i += 1) {
       for (let j = i + 1; j < bucket.length; j += 1) {
         if (bucket[i].id !== bucket[j].id) {
