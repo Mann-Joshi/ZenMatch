@@ -1,0 +1,3 @@
+## 2025-06-01 - Mahjong Tile Board Hot Path Optimization
+**Learning:** In highly executed spatial collision functions (e.g., `computeFreeTiles`) that process dense 3D arrays of Mahjong tiles, utilizing pre-allocated arrays and standard `for` loops dramatically minimizes dynamic array resizing and GC churn compared to native `Array.prototype.map()`. In pairing lookups (e.g., `getHintPair`), using an O(1) `Record<string, Tile>` pre-calculation completely eliminates expensive O(N) array scans occurring inside O(P) iteration loops.
+**Action:** When working on array-heavy state generation systems, default to O(1) map precomputations for lookups, and use pre-allocated explicit `for` loops in critical path loops instead of functional iteration patterns.

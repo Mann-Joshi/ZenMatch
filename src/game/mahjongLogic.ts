@@ -114,14 +114,17 @@ function hasSideBlocker(tile: Tile, buckets: TileBuckets, direction: 'left' | 'r
 
 export function computeFreeTiles(tiles: Tile[]): Tile[] {
   const buckets = buildTileBuckets(tiles);
+  const result = new Array(tiles.length);
 
-  return tiles.map((tile) => {
+  for (let i = 0; i < tiles.length; i++) {
+    const tile = tiles[i];
     if (tile.isMatched) {
       if (!tile.isFree && !tile.isSelected) {
-        return tile;
+        result[i] = tile;
+      } else {
+        result[i] = { ...tile, isFree: false, isSelected: false };
       }
-
-      return { ...tile, isFree: false, isSelected: false };
+      continue;
     }
 
     const blockedAbove = hasTopBlocker(tile, buckets);
@@ -130,14 +133,13 @@ export function computeFreeTiles(tiles: Tile[]): Tile[] {
     const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
 
     if (tile.isFree === isFree) {
-      return tile;
+      result[i] = tile;
+    } else {
+      result[i] = { ...tile, isFree };
     }
+  }
 
-    return {
-      ...tile,
-      isFree,
-    };
-  });
+  return result;
 }
 
 export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
@@ -221,8 +223,11 @@ export function getHintPair(tiles: Tile[]): [string, string] | null {
   let bestScore = Number.NEGATIVE_INFINITY;
 
   let freeActiveTilesCount = 0;
+  const tileMap: Record<string, Tile> = {};
   for (let i = 0; i < computedTiles.length; i++) {
-    if (computedTiles[i].isFree && !computedTiles[i].isMatched) {
+    const tile = computedTiles[i];
+    tileMap[tile.id] = tile;
+    if (tile.isFree && !tile.isMatched) {
       freeActiveTilesCount++;
     }
   }
@@ -232,12 +237,8 @@ export function getHintPair(tiles: Tile[]): [string, string] | null {
   for (let p = 0; p < pairsFound.length; p++) {
     const pair = pairsFound[p];
 
-    let t1: Tile | undefined;
-    let t2: Tile | undefined;
-    for (let i = 0; i < computedTiles.length; i++) {
-      if (computedTiles[i].id === pair[0]) t1 = computedTiles[i];
-      if (computedTiles[i].id === pair[1]) t2 = computedTiles[i];
-    }
+    const t1 = tileMap[pair[0]];
+    const t2 = tileMap[pair[1]];
 
     if (!t1 || !t2) continue;
 
