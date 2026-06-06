@@ -80,7 +80,10 @@ function getNearbyTiles(tile: Tile, buckets: TileBuckets, rowRadius: number, col
     for (let x = center.x - xSteps; x <= center.x + xSteps; x += 1) {
       const bucket = buckets.get(`${y}:${x}`);
       if (bucket) {
-        candidates.push(...bucket);
+        // Optimize iteration speed: use explicit loop instead of spread syntax push
+        for (let i = 0; i < bucket.length; i++) {
+          candidates.push(bucket[i]);
+        }
       }
     }
   }
@@ -88,56 +91,75 @@ function getNearbyTiles(tile: Tile, buckets: TileBuckets, rowRadius: number, col
   return candidates;
 }
 
-function hasTopBlocker(tile: Tile, buckets: TileBuckets): boolean {
-  return getNearbyTiles(tile, buckets, 0, 0).some(
-    (candidate) =>
-      candidate.id !== tile.id &&
-      candidate.z > tile.z &&
-      candidate.x === tile.x &&
-      candidate.y === tile.y,
-  );
-}
+// Unified multi-directional early-return check to reduce grid lookups
+function checkTileFreeness(tile: Tile, buckets: TileBuckets): boolean {
+  const candidates = getNearbyTiles(tile, buckets, SIDE_OVERLAP_ROW, SIDE_OVERLAP_COL);
+  let blockedLeft = false;
+  let blockedRight = false;
 
-function hasSideBlocker(tile: Tile, buckets: TileBuckets, direction: 'left' | 'right'): boolean {
-  return getNearbyTiles(tile, buckets, SIDE_OVERLAP_ROW, SIDE_OVERLAP_COL).some((candidate) => {
-    if (candidate.id === tile.id || !isTileActive(candidate) || candidate.z !== tile.z) {
-      return false;
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i];
+    if (candidate.id === tile.id || !isTileActive(candidate)) {
+      continue;
     }
 
-    const rowOverlap = Math.abs(candidate.y - tile.y) <= SIDE_OVERLAP_ROW;
-    const columnDistance = candidate.x - tile.x;
-    const blocksLeft = direction === 'left' && columnDistance < -SIDE_EPSILON && Math.abs(columnDistance) <= SIDE_OVERLAP_COL;
-    const blocksRight = direction === 'right' && columnDistance > SIDE_EPSILON && Math.abs(columnDistance) <= SIDE_OVERLAP_COL;
-    return rowOverlap && (blocksLeft || blocksRight);
-  });
+    // Top blocker check (radius 0,0 implicitly checked since it's within radius 0.5,1)
+    if (candidate.z > tile.z && candidate.x === tile.x && candidate.y === tile.y) {
+      return false; // Early return for top blocker
+    }
+
+    // Side blocker checks (same z-level, row overlap)
+    if (candidate.z === tile.z) {
+      const rowOverlap = Math.abs(candidate.y - tile.y) <= SIDE_OVERLAP_ROW;
+      if (rowOverlap) {
+        const columnDistance = candidate.x - tile.x;
+        if (columnDistance < -SIDE_EPSILON && Math.abs(columnDistance) <= SIDE_OVERLAP_COL) {
+          blockedLeft = true;
+        } else if (columnDistance > SIDE_EPSILON && Math.abs(columnDistance) <= SIDE_OVERLAP_COL) {
+          blockedRight = true;
+        }
+
+        if (blockedLeft && blockedRight) {
+          return false; // Early return if blocked on both sides
+        }
+      }
+    }
+  }
+
+  // It's free if it's not blocked above (checked early) and not blocked on both sides
+  return !(blockedLeft && blockedRight);
 }
 
 export function computeFreeTiles(tiles: Tile[]): Tile[] {
   const buckets = buildTileBuckets(tiles);
+  // Optimize memory allocation: pre-allocated array and explicit loop instead of .map
+  const computedTiles = new Array(tiles.length);
 
-  return tiles.map((tile) => {
+  for (let i = 0; i < tiles.length; i++) {
+    const tile = tiles[i];
+
     if (tile.isMatched) {
       if (!tile.isFree && !tile.isSelected) {
-        return tile;
+        computedTiles[i] = tile;
+      } else {
+        computedTiles[i] = { ...tile, isFree: false, isSelected: false };
       }
-
-      return { ...tile, isFree: false, isSelected: false };
+      continue;
     }
 
-    const blockedAbove = hasTopBlocker(tile, buckets);
-    const blockedLeft = hasSideBlocker(tile, buckets, 'left');
-    const blockedRight = hasSideBlocker(tile, buckets, 'right');
-    const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
+    const isFree = checkTileFreeness(tile, buckets);
 
     if (tile.isFree === isFree) {
-      return tile;
+      computedTiles[i] = tile;
+    } else {
+      computedTiles[i] = {
+        ...tile,
+        isFree,
+      };
     }
+  }
 
-    return {
-      ...tile,
-      isFree,
-    };
-  });
+  return computedTiles;
 }
 
 export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
@@ -160,12 +182,18 @@ export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
 }
 
 export function findAvailablePairs(tiles: Tile[]): [string, string][] {
-  const computedTiles = computeFreeTiles(tiles).filter((tile) => tile.isFree && !tile.isMatched);
+  const computedTiles = computeFreeTiles(tiles);
   const pairs: [string, string][] = [];
 
   const buckets = new Map<string, Tile[]>();
 
-  for (const tile of computedTiles) {
+  for (let i = 0; i < computedTiles.length; i++) {
+    const tile = computedTiles[i];
+    // Optimize memory allocation: skip intermediate array creation via .filter
+    if (!tile.isFree || tile.isMatched) {
+      continue;
+    }
+
     const group = tile.group ?? getTileGroup(tile.symbolKey ?? tile.tileType);
     let key: string;
 
@@ -273,10 +301,7 @@ export function getHintPair(tiles: Tile[]): [string, string] | null {
     for (const tile of candidatesToCheck) {
       if (tile.isFree) nextFreeTilesCount--;
 
-      const blockedAbove = hasTopBlocker(tile, initialBuckets);
-      const blockedLeft = hasSideBlocker(tile, initialBuckets, 'left');
-      const blockedRight = hasSideBlocker(tile, initialBuckets, 'right');
-      const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
+      const isFree = checkTileFreeness(tile, initialBuckets);
 
       if (isFree) nextFreeTilesCount++;
     }

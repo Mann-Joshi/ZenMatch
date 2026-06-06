@@ -1,0 +1,3 @@
+## 2024-05-18 - Avoid Memory Allocation in Hot Paths and Unify Traversals
+**Learning:** In heavily used Mahjong tile logic (e.g., `computeFreeTiles`, `findAvailablePairs`, `getHintPair`), using `.map()`, `.filter()`, and array spread syntax (`...bucket`) introduces massive memory allocation and GC overhead. In addition, checking top, left, and right blockers independently traverses the grid space redundantly.
+**Action:** Replace `.map()` with pre-allocated arrays (`new Array(length)`), eliminate intermediate `.filter()` calls, use explicit `for` loops over spread syntax, and combine multi-directional queries into a single unified early-return traversal.
