@@ -1,0 +1,3 @@
+## 2024-05-18 - Optimize Array Allocations in Hot Paths
+**Learning:** In heavily executed spatial logic paths (like `computeFreeTiles` and `findAvailablePairs`), intermediate array allocations via methods like `Array.prototype.map()` and chained `.filter()` can create significant memory pressure and GC pauses. Pre-allocating arrays and combining iterations with a single `for` loop dramatically reduces this overhead.
+**Action:** When identifying bottlenecks in core game loops or frequent state updates, always check for chained higher-order array methods (`.map().filter()`) and replace them with single-pass `for` loops or pre-allocated arrays where the output length is known in advance.
