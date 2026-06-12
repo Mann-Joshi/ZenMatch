@@ -1,0 +1,3 @@
+## 2024-05-24 - Unified Grid Traversal for Spatial Overlap Checks
+**Learning:** In heavily populated spatial grids like Mahjong boards, separating block checks into multiple passes (`hasTopBlocker`, `hasSideBlocker` left/right) that iterate the same buckets wastes significant cycles and results in unnecessary intermediate array allocations (e.g., via `getNearbyTiles`).
+**Action:** When validating spatial conditions that share a bounding box, perform a unified grid traversal. Evaluate all conditions in the same pass and use aggressive early returns as soon as definitive failure states (e.g., a top block, or being blocked on both sides simultaneously) are hit. Avoid `map`/`filter` when processing thousands of tiles; use pre-allocated arrays and loops.
