@@ -112,10 +112,18 @@ function setSelectedTile(tiles: Tile[], tileId: string | null): Tile[] {
 
 /** Returns tile IDs of all free tiles whose type matches the given tile (excluding itself). */
 function computeHighlightedIds(tiles: Tile[], selectedTile: Tile): string[] {
-  const freeTiles = tiles.filter((t) => t.isFree && !t.isMatched && t.id !== selectedTile.id);
-  return freeTiles
-    .filter((t) => areTilesMatching(selectedTile, t))
-    .map((t) => t.id);
+  // Optimization: Consolidate chained .filter().filter().map() into a single-pass loop.
+  // This avoids multiple intermediate array allocations and reduces iteration overhead.
+  const result: string[] = [];
+  for (let i = 0; i < tiles.length; i++) {
+    const t = tiles[i]!;
+    if (t.isFree && !t.isMatched && t.id !== selectedTile.id) {
+      if (areTilesMatching(selectedTile, t)) {
+        result.push(t.id);
+      }
+    }
+  }
+  return result;
 }
 
 
