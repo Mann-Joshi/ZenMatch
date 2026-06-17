@@ -1,0 +1,3 @@
+## 2024-05-24 - Array Methods vs Standard Loops in Game Logic
+**Learning:** In heavily utilized game logic loops like `computeFreeTiles` and `findAvailablePairs`, using chained functional array methods (`.map().filter()`) and spread operators (`...bucket`) introduces unnecessary garbage collection overhead and stack size limits.
+**Action:** Replace `Array.prototype.map()` with pre-allocated arrays (`new Array(length)`) and standard `for` loops, consolidate `.filter()` logic into existing iteration loops, and use explicit `for` loops instead of spread operators for array concatenation in hot paths.
