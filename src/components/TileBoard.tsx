@@ -106,7 +106,16 @@ export const TileBoard = memo(function TileBoard({
   );
 
   const orderedTiles = useMemo(
-    () => orderedTileIds.map((tileId) => tileById[tileId]).filter(Boolean),
+    () => {
+      const result = [];
+      for (let i = 0; i < orderedTileIds.length; i++) {
+        const tile = tileById[orderedTileIds[i]];
+        if (tile) {
+          result.push(tile);
+        }
+      }
+      return result;
+    },
     [orderedTileIds, tileById],
   );
 
