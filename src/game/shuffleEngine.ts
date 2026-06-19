@@ -2,12 +2,19 @@ import { computeFreeTiles, findAvailablePairs, getTileGroup, type Tile } from '@
 import { shuffleArray, type SeedInput } from '@/utils/random';
 
 export function shuffleBoard(tiles: Tile[], seed?: SeedInput): Tile[] {
-  const activeTiles = tiles.filter((tile) => !tile.isMatched);
-  if (activeTiles.length < 2) {
+  const tileTypes: string[] = [];
+  let activeCount = 0;
+  for (let i = 0; i < tiles.length; i++) {
+    if (!tiles[i].isMatched) {
+      activeCount += 1;
+      tileTypes.push(tiles[i].tileType);
+    }
+  }
+
+  if (activeCount < 2) {
     return computeFreeTiles(tiles);
   }
 
-  const tileTypes = activeTiles.map((tile) => tile.tileType);
   // Start with original board as the fallback candidate
   let candidateTiles = computeFreeTiles(tiles);
 

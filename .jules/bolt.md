@@ -1,0 +1,3 @@
+## 2024-06-20 - Consolidating chained array methods
+**Learning:** Found multiple places in the codebase where chained array methods (`.filter().map()`, `.map().filter()`, `.filter().filter().map()`) were used in hot paths like React render loops (`orderedTiles`) and core game logic (`shuffleBoard`, `findAvailablePairs`). These allocate intermediate arrays which can cause memory pressure and GC spikes, especially in React Native.
+**Action:** Replace these chains with single-pass `for` loops to minimize memory allocation and iteration overhead. Always check for chained array methods in hot paths.
