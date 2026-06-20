@@ -1,0 +1,3 @@
+## 2026-06-20 - [Avoid chained array methods in hot paths]
+**Learning:** Frequent array creation through chained `.filter().map()` operations in heavily called methods (like `computeHighlightedIds`, `findAvailablePairs`, `shuffleBoard`) leads to significant memory allocation overhead. Replacing these with pre-allocated arrays and single-pass standard `for` loops measurably improves performance by preventing unnecessary array allocations and reducing garbage collection pressure.
+**Action:** When working on performance optimizations in hot paths, explicitly watch out for array method chaining (e.g., map, filter, reduce) and convert them to single-pass standard for-loops whenever performance bottlenecks are identified or suspected.

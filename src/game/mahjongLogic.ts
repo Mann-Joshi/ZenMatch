@@ -80,7 +80,10 @@ function getNearbyTiles(tile: Tile, buckets: TileBuckets, rowRadius: number, col
     for (let x = center.x - xSteps; x <= center.x + xSteps; x += 1) {
       const bucket = buckets.get(`${y}:${x}`);
       if (bucket) {
-        candidates.push(...bucket);
+        // [perf] use an explicit loop instead of push(...bucket) to avoid call stack limits and reduce spread overhead
+        for (let i = 0; i < bucket.length; i += 1) {
+          candidates.push(bucket[i]);
+        }
       }
     }
   }
@@ -115,13 +118,19 @@ function hasSideBlocker(tile: Tile, buckets: TileBuckets, direction: 'left' | 'r
 export function computeFreeTiles(tiles: Tile[]): Tile[] {
   const buckets = buildTileBuckets(tiles);
 
-  return tiles.map((tile) => {
+  // [perf] pre-allocate array and use for loop instead of map to reduce memory allocation
+  const nextTiles: Tile[] = new Array(tiles.length);
+
+  for (let i = 0; i < tiles.length; i += 1) {
+    const tile = tiles[i];
+
     if (tile.isMatched) {
       if (!tile.isFree && !tile.isSelected) {
-        return tile;
+        nextTiles[i] = tile;
+      } else {
+        nextTiles[i] = { ...tile, isFree: false, isSelected: false };
       }
-
-      return { ...tile, isFree: false, isSelected: false };
+      continue;
     }
 
     const blockedAbove = hasTopBlocker(tile, buckets);
@@ -130,14 +139,13 @@ export function computeFreeTiles(tiles: Tile[]): Tile[] {
     const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
 
     if (tile.isFree === isFree) {
-      return tile;
+      nextTiles[i] = tile;
+    } else {
+      nextTiles[i] = { ...tile, isFree };
     }
+  }
 
-    return {
-      ...tile,
-      isFree,
-    };
-  });
+  return nextTiles;
 }
 
 export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
@@ -160,12 +168,18 @@ export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
 }
 
 export function findAvailablePairs(tiles: Tile[]): [string, string][] {
-  const computedTiles = computeFreeTiles(tiles).filter((tile) => tile.isFree && !tile.isMatched);
+  const computedTiles = computeFreeTiles(tiles);
   const pairs: [string, string][] = [];
 
   const buckets = new Map<string, Tile[]>();
 
-  for (const tile of computedTiles) {
+  for (let i = 0; i < computedTiles.length; i += 1) {
+    const tile = computedTiles[i];
+    // [perf] avoid chaining filter by checking properties in the same loop
+    if (!tile.isFree || tile.isMatched) {
+      continue;
+    }
+
     const group = tile.group ?? getTileGroup(tile.symbolKey ?? tile.tileType);
     let key: string;
 
