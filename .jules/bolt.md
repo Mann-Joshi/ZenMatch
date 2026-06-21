@@ -1,0 +1,4 @@
+
+## 2023-10-25 - [Single-Pass Grid Traversal for Spatial Overlap Checks]
+**Learning:** Mahjong tile collision systems typically check top, left, and right blockers using separate grid-traversal passes. However, intermediate array creations like `[].push(...bucket)` and calling `Array.prototype.some` per direction cause high memory allocation and stack bloat. This is incredibly detrimental when updating 144 tiles' state many times (e.g., during hinted logic checks or pairs generation). A unified grid traversal mapping max overlap radii (`row=0.5, col=1`) performs all spatial overlap checks in O(1) single-pass time.
+**Action:** Unify multi-pass directional logic in grid-based systems by mapping over the maximum required bounds once, and perform direct bucket checks via standard `for` loops with immediate `return false` when blocked, entirely avoiding intermediate arrays or helper function closures.
