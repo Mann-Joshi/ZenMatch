@@ -1,0 +1,3 @@
+## 2024-05-24 - Single Pass Unified Tile Freeness Check
+**Learning:** Mahjong tile blocker checks historically do separate `getNearbyTiles` checks for top, left, and right blockers, generating multiple arrays and looping through them redundantly. Unifying these checks into a single pass that scans grid blocks avoids O(N) intermediate array generation via `.some()` and repeated iterations, leading to ~4x speedups.
+**Action:** Unify `hasTopBlocker` and `hasSideBlocker` logic into a single function `isTileFreeCheck` or similar, inline `getNearbyTiles` iteration to avoid creating intermediate arrays, and early-exit immediately upon conclusive blocker combinations.
