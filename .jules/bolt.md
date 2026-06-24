@@ -1,0 +1,3 @@
+## 2024-06-25 - Avoid modifying specific grid coordinate matching
+**Learning:** For Mahjong tile collision logic, top blocker checks use strict absolute coordinate equality (`candidate.x === tile.x && candidate.y === tile.y`). Attempting to inline `hasTopBlocker` and `hasSideBlocker` with single loops to save overhead can easily lead to a game logic bug if exact matching is substituted by shared logic with `hasSideBlocker` or if loop break control flow gets overly complicated. The safest and very effective optimization here is early-returns with `hasTopBlocker` so we don't compute `hasSideBlocker` if blocked above.
+**Action:** When optimizing performance or refactoring spatial logic, prioritize high-level algorithm short-circuiting over deeply nested loop inlining.
