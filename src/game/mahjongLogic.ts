@@ -112,32 +112,56 @@ function hasSideBlocker(tile: Tile, buckets: TileBuckets, direction: 'left' | 'r
   });
 }
 
+/**
+ * Optimizes the computation of free tiles.
+ * ⚡ Bolt Performance Improvement:
+ * - O(N) memory: Replaced map() with a pre-allocated Array.
+ * - Single pass iteration: Uses a standard for-loop to avoid intermediate array allocations.
+ * - Early returns: Short-circuits blocker evaluation if a top blocker is found.
+ */
 export function computeFreeTiles(tiles: Tile[]): Tile[] {
   const buckets = buildTileBuckets(tiles);
+  const result = new Array(tiles.length);
 
-  return tiles.map((tile) => {
+  for (let i = 0; i < tiles.length; i += 1) {
+    const tile = tiles[i];
+
     if (tile.isMatched) {
       if (!tile.isFree && !tile.isSelected) {
-        return tile;
+        result[i] = tile;
+      } else {
+        result[i] = { ...tile, isFree: false, isSelected: false };
       }
-
-      return { ...tile, isFree: false, isSelected: false };
+      continue;
     }
 
     const blockedAbove = hasTopBlocker(tile, buckets);
-    const blockedLeft = hasSideBlocker(tile, buckets, 'left');
-    const blockedRight = hasSideBlocker(tile, buckets, 'right');
-    const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
 
-    if (tile.isFree === isFree) {
-      return tile;
+    // Fast path: if blocked above, it cannot be free
+    if (blockedAbove) {
+      if (tile.isFree === false) {
+        result[i] = tile;
+      } else {
+        result[i] = { ...tile, isFree: false };
+      }
+      continue;
     }
 
-    return {
-      ...tile,
-      isFree,
-    };
-  });
+    const blockedLeft = hasSideBlocker(tile, buckets, 'left');
+    const blockedRight = hasSideBlocker(tile, buckets, 'right');
+    const isFree = !blockedLeft || !blockedRight;
+
+    if (tile.isFree === isFree) {
+      result[i] = tile;
+    } else {
+      result[i] = {
+        ...tile,
+        isFree,
+      };
+    }
+  }
+
+  return result;
 }
 
 export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
