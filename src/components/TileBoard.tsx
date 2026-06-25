@@ -105,10 +105,17 @@ export const TileBoard = memo(function TileBoard({
     [layoutKey],
   );
 
-  const orderedTiles = useMemo(
-    () => orderedTileIds.map((tileId) => tileById[tileId]).filter(Boolean),
-    [orderedTileIds, tileById],
-  );
+  const orderedTiles = useMemo(() => {
+    // ⚡ Bolt: Single-pass loop to avoid intermediate array allocations
+    const result: Tile[] = [];
+    for (let i = 0; i < orderedTileIds.length; i++) {
+      const tile = tileById[orderedTileIds[i]];
+      if (tile) {
+        result.push(tile);
+      }
+    }
+    return result;
+  }, [orderedTileIds, tileById]);
 
   const metrics = useMemo(
     () => buildBoardMetrics(orderedTiles, width, height),
