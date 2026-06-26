@@ -1,0 +1,3 @@
+## 2024-05-24 - Short-circuiting Mahjong Tile Blocker Logic
+**Learning:** Attempting to inline `hasTopBlocker` and `hasSideBlocker` into a single traversal loop for performance often introduces bugs (like missing active state checks). The better approach is higher-level algorithmic short-circuiting: skip computing side blockers if the tile is already known to be blocked from above.
+**Action:** When optimizing complex collision detection in games, prioritize early returns and algorithmic short-circuiting over low-level loop inlining to maintain correctness while still achieving significant speedups.
