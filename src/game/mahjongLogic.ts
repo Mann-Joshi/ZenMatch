@@ -80,7 +80,9 @@ function getNearbyTiles(tile: Tile, buckets: TileBuckets, rowRadius: number, col
     for (let x = center.x - xSteps; x <= center.x + xSteps; x += 1) {
       const bucket = buckets.get(`${y}:${x}`);
       if (bucket) {
-        candidates.push(...bucket);
+        for (let i = 0; i < bucket.length; i++) {
+          candidates.push(bucket[i]);
+        }
       }
     }
   }
@@ -114,30 +116,42 @@ function hasSideBlocker(tile: Tile, buckets: TileBuckets, direction: 'left' | 'r
 
 export function computeFreeTiles(tiles: Tile[]): Tile[] {
   const buckets = buildTileBuckets(tiles);
+  const result = new Array(tiles.length);
 
-  return tiles.map((tile) => {
+  for (let i = 0; i < tiles.length; i++) {
+    const tile = tiles[i];
+
     if (tile.isMatched) {
       if (!tile.isFree && !tile.isSelected) {
-        return tile;
+        result[i] = tile;
+        continue;
       }
 
-      return { ...tile, isFree: false, isSelected: false };
+      result[i] = { ...tile, isFree: false, isSelected: false };
+      continue;
     }
 
-    const blockedAbove = hasTopBlocker(tile, buckets);
-    const blockedLeft = hasSideBlocker(tile, buckets, 'left');
-    const blockedRight = hasSideBlocker(tile, buckets, 'right');
-    const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
+    // Short-circuit blocker checks for performance:
+    // If blocked from above, skip checking sides.
+    // If left side is free, skip checking right side.
+    let isFree = false;
+    if (!hasTopBlocker(tile, buckets)) {
+      if (!hasSideBlocker(tile, buckets, 'left') || !hasSideBlocker(tile, buckets, 'right')) {
+        isFree = true;
+      }
+    }
 
     if (tile.isFree === isFree) {
-      return tile;
+      result[i] = tile;
+    } else {
+      result[i] = {
+        ...tile,
+        isFree,
+      };
     }
+  }
 
-    return {
-      ...tile,
-      isFree,
-    };
-  });
+  return result;
 }
 
 export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
@@ -273,10 +287,13 @@ export function getHintPair(tiles: Tile[]): [string, string] | null {
     for (const tile of candidatesToCheck) {
       if (tile.isFree) nextFreeTilesCount--;
 
-      const blockedAbove = hasTopBlocker(tile, initialBuckets);
-      const blockedLeft = hasSideBlocker(tile, initialBuckets, 'left');
-      const blockedRight = hasSideBlocker(tile, initialBuckets, 'right');
-      const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
+      // Short-circuit blocker checks to avoid unnecessary overlap computations
+      let isFree = false;
+      if (!hasTopBlocker(tile, initialBuckets)) {
+        if (!hasSideBlocker(tile, initialBuckets, 'left') || !hasSideBlocker(tile, initialBuckets, 'right')) {
+          isFree = true;
+        }
+      }
 
       if (isFree) nextFreeTilesCount++;
     }
