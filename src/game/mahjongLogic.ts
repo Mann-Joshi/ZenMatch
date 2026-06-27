@@ -80,7 +80,9 @@ function getNearbyTiles(tile: Tile, buckets: TileBuckets, rowRadius: number, col
     for (let x = center.x - xSteps; x <= center.x + xSteps; x += 1) {
       const bucket = buckets.get(`${y}:${x}`);
       if (bucket) {
-        candidates.push(...bucket);
+        for (let i = 0; i < bucket.length; i++) {
+          candidates.push(bucket[i]);
+        }
       }
     }
   }
@@ -114,30 +116,49 @@ function hasSideBlocker(tile: Tile, buckets: TileBuckets, direction: 'left' | 'r
 
 export function computeFreeTiles(tiles: Tile[]): Tile[] {
   const buckets = buildTileBuckets(tiles);
+  const len = tiles.length;
+  // Performance optimization: Pre-allocate array and use explicit for loop to reduce memory allocation
+  // and map iteration overhead on this highly critical hot path.
+  const result = new Array<Tile>(len);
 
-  return tiles.map((tile) => {
+  for (let i = 0; i < len; i++) {
+    const tile = tiles[i];
+
     if (tile.isMatched) {
       if (!tile.isFree && !tile.isSelected) {
-        return tile;
+        result[i] = tile;
+      } else {
+        result[i] = { ...tile, isFree: false, isSelected: false };
       }
-
-      return { ...tile, isFree: false, isSelected: false };
+      continue;
     }
 
     const blockedAbove = hasTopBlocker(tile, buckets);
-    const blockedLeft = hasSideBlocker(tile, buckets, 'left');
-    const blockedRight = hasSideBlocker(tile, buckets, 'right');
-    const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
+    let isFree = false;
 
-    if (tile.isFree === isFree) {
-      return tile;
+    // Performance optimization: Short-circuit logic. Do not compute expensive side blockers
+    // if the tile is already blocked from above.
+    if (!blockedAbove) {
+      const blockedLeft = hasSideBlocker(tile, buckets, 'left');
+      if (!blockedLeft) {
+        isFree = true;
+      } else {
+        const blockedRight = hasSideBlocker(tile, buckets, 'right');
+        isFree = !blockedRight;
+      }
     }
 
-    return {
-      ...tile,
-      isFree,
-    };
-  });
+    if (tile.isFree === isFree) {
+      result[i] = tile;
+    } else {
+      result[i] = {
+        ...tile,
+        isFree,
+      };
+    }
+  }
+
+  return result;
 }
 
 export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {

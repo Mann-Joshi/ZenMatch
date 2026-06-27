@@ -1,0 +1,4 @@
+
+## 2025-02-09 - Array Methods and Short-circuiting in Hot Paths
+**Learning:** In highly recursive or iteratively intense loops like `computeFreeTiles` in Mahjong, replacing `Array.prototype.map()` with a pre-allocated array (`new Array(length)`) and standard `for` loops significantly reduces memory allocation and execution time. Short-circuiting expensive checks (like calculating side blockers if a tile is already blocked from above) directly eliminates unnecessary operations. Replacing the spread operator `...` in `Array.push` with a `for` loop also eliminates significant iteration overhead and prevents max call stack size exceptions.
+**Action:** Default to standard `for` loops, pre-allocated arrays, and early short-circuits in core algorithmic hot-paths. Avoid chained array methods and spread operators on collections in these areas.
