@@ -115,29 +115,40 @@ function hasSideBlocker(tile: Tile, buckets: TileBuckets, direction: 'left' | 'r
 export function computeFreeTiles(tiles: Tile[]): Tile[] {
   const buckets = buildTileBuckets(tiles);
 
-  return tiles.map((tile) => {
+  // ⚡ Bolt: Using pre-allocated array instead of .map() to reduce memory allocation overhead
+  const result = new Array(tiles.length);
+
+  for (let i = 0; i < tiles.length; i++) {
+    const tile = tiles[i];
+
     if (tile.isMatched) {
       if (!tile.isFree && !tile.isSelected) {
-        return tile;
+        result[i] = tile;
+      } else {
+        result[i] = { ...tile, isFree: false, isSelected: false };
       }
-
-      return { ...tile, isFree: false, isSelected: false };
+      continue;
     }
 
+    // ⚡ Bolt: Early short-circuiting side blocker checks if the tile is blocked from above
+    // 💡 What: Only check side blockers if no top blocker exists, and skip right check if left is free
+    // 🎯 Why: Avoids unnecessary iteration in hasSideBlocker for covered or already-free tiles
     const blockedAbove = hasTopBlocker(tile, buckets);
-    const blockedLeft = hasSideBlocker(tile, buckets, 'left');
-    const blockedRight = hasSideBlocker(tile, buckets, 'right');
-    const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
+    let isFree = false;
+
+    if (!blockedAbove) {
+      const blockedLeft = hasSideBlocker(tile, buckets, 'left');
+      isFree = !blockedLeft || !hasSideBlocker(tile, buckets, 'right');
+    }
 
     if (tile.isFree === isFree) {
-      return tile;
+      result[i] = tile;
+    } else {
+      result[i] = { ...tile, isFree };
     }
+  }
 
-    return {
-      ...tile,
-      isFree,
-    };
-  });
+  return result;
 }
 
 export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
