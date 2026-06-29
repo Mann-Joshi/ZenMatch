@@ -1,0 +1,3 @@
+## 2024-05-24 - [Logical Short-Circuiting in Collision Detection]
+**Learning:** When evaluating boolean logic for collisions (e.g., checking left and right blockers), chaining evaluations dynamically can skip function calls. For example, if a tile only needs to be free on one side, checking `!blockedLeft || !hasSideBlocker(..., 'right')` avoids executing the right-side check if the left side is already verified as free, saving unnecessary grid iterations.
+**Action:** Always look for opportunities to inline short-circuiting logic directly in conditions to avoid evaluating expensive secondary checks when the first check provides a definitive answer.
