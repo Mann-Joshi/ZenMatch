@@ -1,0 +1,3 @@
+## 2024-07-01 - [Short-Circuiting Expensive Spatial Calculations]
+**Learning:** In Mahjong collision and blocker checks (`computeFreeTiles`), attempting to inline `hasTopBlocker` and `hasSideBlocker` directly into a single unified grid traversal loop is highly error-prone and can introduce logic regressions.
+**Action:** Instead, achieve massive performance gains by short-circuiting at the algorithmic level. Use early returns or logical operators (e.g., `!hasTopBlocker && (!hasLeft || !hasRight)`) to avoid evaluating side blockers if the tile is already blocked from above. Furthermore, combining this with a pre-allocated array instead of `Array.prototype.map()` significantly reduces allocation overhead in hot paths.
