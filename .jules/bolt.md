@@ -1,0 +1,3 @@
+## 2024-05-18 - [Optimize computeFreeTiles via pre-allocation and short-circuiting]
+**Learning:** In a hot path like `computeFreeTiles` in `src/game/mahjongLogic.ts`, `Array.prototype.map` causes significant allocation overhead. Furthermore, evaluating all blocker conditions (`hasTopBlocker`, `hasSideBlocker` for left and right) unconditionally wastes CPU cycles if a tile is already blocked from above or one side. Combining them directly with `&&` and `||` avoids executing expensive grid lookups.
+**Action:** Replace `Array.prototype.map` with a pre-allocated array (`new Array(length)`) and a `for` loop. Short-circuit blocker logic via boolean operators (e.g., `!hasTopBlocker && (!hasLeft || !hasRight)`) instead of evaluating them individually.
