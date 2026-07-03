@@ -1,0 +1,3 @@
+## 2024-05-18 - Replacing Array.prototype.map() and .filter() with pre-allocated for-loops in computeFreeTiles
+**Learning:** In a highly iterated hot path like `computeFreeTiles` (called heavily by `findAvailablePairs` and hint generation), `Array.prototype.map` combined with filtering overhead scales poorly. Chained array operations create intermediate arrays causing memory overhead.
+**Action:** Replace `Array.prototype.map().filter()` with a single pre-allocated loop using `new Array(length)` or push into an empty array. Add explicit short-circuit evaluations with logical operators to skip computing `hasSideBlocker` when `hasTopBlocker` is true. This drastically improves execution speed while maintaining exact logic correctness.
