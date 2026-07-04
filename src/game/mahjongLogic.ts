@@ -114,30 +114,35 @@ function hasSideBlocker(tile: Tile, buckets: TileBuckets, direction: 'left' | 'r
 
 export function computeFreeTiles(tiles: Tile[]): Tile[] {
   const buckets = buildTileBuckets(tiles);
+  const length = tiles.length;
+  const result = new Array(length);
 
-  return tiles.map((tile) => {
+  for (let i = 0; i < length; i++) {
+    const tile = tiles[i];
+
     if (tile.isMatched) {
       if (!tile.isFree && !tile.isSelected) {
-        return tile;
+        result[i] = tile;
+      } else {
+        result[i] = { ...tile, isFree: false, isSelected: false };
       }
-
-      return { ...tile, isFree: false, isSelected: false };
+      continue;
     }
 
     const blockedAbove = hasTopBlocker(tile, buckets);
-    const blockedLeft = hasSideBlocker(tile, buckets, 'left');
-    const blockedRight = hasSideBlocker(tile, buckets, 'right');
-    const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
+    const isFree = !blockedAbove && (!hasSideBlocker(tile, buckets, 'left') || !hasSideBlocker(tile, buckets, 'right'));
 
     if (tile.isFree === isFree) {
-      return tile;
+      result[i] = tile;
+    } else {
+      result[i] = {
+        ...tile,
+        isFree,
+      };
     }
+  }
 
-    return {
-      ...tile,
-      isFree,
-    };
-  });
+  return result;
 }
 
 export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
@@ -160,12 +165,14 @@ export function areTilesMatching(tileA: Tile, tileB: Tile): boolean {
 }
 
 export function findAvailablePairs(tiles: Tile[]): [string, string][] {
-  const computedTiles = computeFreeTiles(tiles).filter((tile) => tile.isFree && !tile.isMatched);
+  const computedTiles = computeFreeTiles(tiles);
   const pairs: [string, string][] = [];
 
   const buckets = new Map<string, Tile[]>();
 
-  for (const tile of computedTiles) {
+  for (let i = 0; i < computedTiles.length; i++) {
+    const tile = computedTiles[i];
+    if (!tile.isFree || tile.isMatched) continue;
     const group = tile.group ?? getTileGroup(tile.symbolKey ?? tile.tileType);
     let key: string;
 
@@ -274,9 +281,7 @@ export function getHintPair(tiles: Tile[]): [string, string] | null {
       if (tile.isFree) nextFreeTilesCount--;
 
       const blockedAbove = hasTopBlocker(tile, initialBuckets);
-      const blockedLeft = hasSideBlocker(tile, initialBuckets, 'left');
-      const blockedRight = hasSideBlocker(tile, initialBuckets, 'right');
-      const isFree = !blockedAbove && (!blockedLeft || !blockedRight);
+      const isFree = !blockedAbove && (!hasSideBlocker(tile, initialBuckets, 'left') || !hasSideBlocker(tile, initialBuckets, 'right'));
 
       if (isFree) nextFreeTilesCount++;
     }
