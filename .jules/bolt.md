@@ -1,0 +1,3 @@
+## 2024-07-05 - Logical Short-Circuiting in Tile Collision Loops
+**Learning:** In Mahjong grid collision checks (`computeFreeTiles`), avoiding side-blocker calculations when a tile is already top-blocked yields a safe, measurable performance improvement without breaking spatial logic or state reference consistency. Trying to merge `hasTopBlocker` and `hasSideBlocker` entirely can cause logic regressions, but simple `if/else` short-circuiting works perfectly.
+**Action:** Always prefer logical short-circuiting over complex unified loops when performing expensive topological state checks in high-frequency functions.
