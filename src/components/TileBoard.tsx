@@ -117,18 +117,18 @@ export const TileBoard = memo(function TileBoard({
     [layoutKey, width, height],
   );
 
-  const positionStyles = useMemo(
-    () =>
-      Object.fromEntries(
-        Object.entries(metrics.positions).map(([tileId, pos]) => [
-          tileId,
-          StyleSheet.create({
-            p: { position: 'absolute', left: pos.left, top: pos.top },
-          }).p,
-        ]),
-      ) as Record<string, ViewStyle>,
-    [metrics.positions],
-  );
+  const positionStyles = useMemo(() => {
+    const styles: Record<string, ViewStyle> = {};
+    for (const tileId in metrics.positions) {
+      if (Object.prototype.hasOwnProperty.call(metrics.positions, tileId)) {
+        const pos = metrics.positions[tileId];
+        styles[tileId] = StyleSheet.create({
+          p: { position: 'absolute', left: pos.left, top: pos.top },
+        }).p;
+      }
+    }
+    return styles;
+  }, [metrics.positions]);
 
   const boardStyles = useMemo(
     () =>
